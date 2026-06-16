@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>BMW Car Game</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #111;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #screen-msg, #menu, #game-over-screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0,0,0,0.92);
+            z-index: 20;
+        }
+
+        #menu h2, #menu h3 { margin: 8px 0; }
+
+        input {
+            padding: 12px 16px;
+            margin: 10px;
+            font-size: 18px;
+            width: 60%;
+            max-width: 300px;
+            text-align: center;
+            border-radius: 6px;
+            border: 2px solid #555;
+            background: #222;
+            color: #fff;
+        }
+
+        button {
+            padding: 12px 28px;
+            margin: 8px;
+            font-size: 17px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: #0066cc;
+            color: #fff;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: #0055aa; }
+
+        #game-area {
+            position: relative;
+            flex-grow: 1;
+            background: #4a4a4a;
+            overflow: hidden;
+            display: none;
+        }
+
+        /* Scrolling road stripes via animation */
+        #road {
+            position: absolute;
+            width: 50%;
+            height: 100%;
+            left: 25%;
+            background: #555;
+            border-left: 5px solid #fff;
+            border-right: 5px solid #fff;
+        }
+
+        #road::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 4px;
+            height: 200%;
+            background: repeating-linear-gradient(
+                to bottom,
+                #fff 0px, #fff 40px,
+                transparent 40px, transparent 80px
+            );
+            transform: translateX(-50%);
+            animation: roadScroll 0.5s linear infinite;
+        }
+
+        @keyframes roadScroll {
+            from { top: -100%; }
+            to   { top: 0; }
+        }
+
+        #player {
+            position: absolute;
+            width: 50px;
+            height: 90px;
+            bottom: 20px;
+            left: calc(50% - 25px);
+            z-index: 2;
+            border-radius: 8px 8px 12px 12px;
+            background: linear-gradient(160deg, #1a6fd4 60%, #0044aa);
+            box-shadow: 0 0 14px #4af, 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        /* Simple BMW car shape */
+        #player::before {
+            content: '';
+            position: absolute;
+            top: 8px; left: 6px;
+            width: 38px; height: 20px;
+            background: rgba(120,200,255,0.35);
+            border-radius: 4px 4px 0 0;
+        }
+
+        #player::after {
+            content: 'BMW';
+            position: absolute;
+            bottom: 10px;
+            left: 0; right: 0;
+            text-align: center;
+            color: #fff;
+            font-size: 9px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .obstacle {
+            position: absolute;
+            width: 46px;
+            height: 75px;
+            top: -80px;
+            z-index: 1;
+            border-radius: 5px 5px 8px 8px;
+        }
+
+        .obstacle::after {
+            content: '';
+            position: absolute;
+            top: 8px; left: 5px;
+            width: 36px; height: 16px;
+            background: rgba(255,100,100,0.3);
+            border-radius: 3px 3px 0 0;
+        }
+
+        .fuel-pack {
+            position: absolute;
+            width: 30px;
+            height: 42px;
+            background: linear-gradient(180deg, #00dd55, #007730);
+            top: -50px;
+            z-index: 2;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            box-shadow: 0 0 8px #0f5;
+        }
+
+        .banner {
+            position: absolute;
+            width: 120px;
+            height: 44px;
+            background: #fffbe0;
+            color: #000;
+            top: -60px;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            font-weight: bold;
+            border: 2px solid #333;
+            border-radius: 4px;
+        }
+
+        .banner .credit {
+            font-size: 8px;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        #controls {
+            height: 18%;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            background: #1a1a1a;
+            padding: 0 24px;
+        }
+
+        .control-btn {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: #444;
+            color: #fff;
+            font-size: 26px;
+            border: 2px solid #666;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .control-btn:active { background: #666; }
+
+        #stop-btn { background-color: #8b0000; border-color: #cc0000; font-size: 14px; font-weight: bold; }
+
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px; right: 10px;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            z-index: 5;
+            font-size: 18px;
+            text-shadow: 1px 1px 3px #000;
+        }
+
+        #speedometer {
+            position: absolute;
+            bottom: 8px;
+            right: 10px;
+            font-weight: bold;
+            font-size: 16px;
+            z-index: 5;
+            text-shadow: 1px 1px 3px #000;
+        }
+
+        #fuel-label {
+            position: absolute;
+            top: 40px;
+            left: 10px;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 6;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        #fuel-bar-container {
+            position: absolute;
+            top: 56px;
+            left: 10px;
+            width: 180px;
+            height: 18px;
+            background: #444;
+            border: 2px solid #fff;
+            border-radius: 4px;
+            z-index: 5;
+            overflow: hidden;
+        }
+
+        #fuel-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #00cc44, #88ff44);
+            transition: width 0.3s, background 0.3s;
+        }
+
+        #level-badge {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.5);
+            border: 1px solid #fff;
+            border-radius: 4px;
+            padding: 2px 10px;
+            font-size: 13px;
+            z-index: 6;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #game-over-screen h2 { font-size: 2em; margin-bottom: 10px; }
+        #game-over-screen p { font-size: 1.2em; margin: 4px 0 20px; color: #adf; }
+        #game-over-screen .go-btn-row { display: flex; gap: 16px; }
+
+        /* Keyboard hint */
+        #keyboard-hint {
+            position: absolute;
+            bottom: 6px;
+            left: 10px;
+            font-size: 11px;
+            color: #aaa;
+            z-index: 5;
+        }
+
+        #pause-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 10;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid #aaa;
+            color: #fff;
+            padding: 4px 10px;
+            font-size: 13px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+
+    <!-- MENU -->
+    <div id="menu">
+        <h2 style="font-size:2em; letter-spacing:2px;">🏎 BMW CAR GAME</h2>
+        <p style="color:#aaa; margin:0 0 16px;">Dodge traffic, collect fuel, survive!</p>
+        <input type="text" id="player-name" placeholder="Enter Your Name" maxlength="20">
+        <h3>Select Difficulty</h3>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+            <button onclick="saveNameAndLevel('easy')" style="background:#1a7a1a;">🟢 Easy</button>
+            <button onclick="saveNameAndLevel('medium')" style="background:#cc7700;">🟡 Medium</button>
+            <button onclick="saveNameAndLevel('hard')" style="background:#aa0000;">🔴 Hard</button>
+        </div>
+        <p style="color:#666; font-size:12px; margin-top:20px;">Use ← → Arrow Keys or on-screen buttons</p>
+    </div>
+
+    <!-- ORIENTATION MESSAGE (mobile only) -->
+    <div id="screen-msg" style="display:none;">
+        <div style="font-size:60px;">📱➡️🔄</div>
+        <h2>Please Rotate Your Phone to Landscape Mode</h2>
+    </div>
+
+    <!-- GAME AREA -->
+    <div id="game-area">
+        <div id="ui">
+            <div>Score: <span id="score">0</span></div>
+            <div>Hi: <span id="high-score">0</span> (<span id="high-score-player">-</span>)</div>
+        </div>
+        <div id="level-badge" style="display:none;"></div>
+        <div id="fuel-label">⛽ FUEL</div>
+        <div id="fuel-bar-container"><div id="fuel-bar"></div></div>
+        <div id="speedometer">⚡ <span id="speed-display">0</span> km/h</div>
+        <div id="keyboard-hint">← → Arrow keys | Space = Brake</div>
+        <button id="pause-btn" onclick="togglePause()" style="display:none;">⏸ Pause</button>
+        <div id="road"></div>
+        <div id="player"></div>
+    </div>
+
+    <!-- TOUCH CONTROLS -->
+    <div id="controls">
+        <button class="control-btn" id="btn-left"
+            ontouchstart="startMove('left')" ontouchend="stopMove()"
+            onmousedown="startMove('left')" onmouseup="stopMove()">←</button>
+        <button class="control-btn" id="stop-btn"
+            ontouchstart="brakeCar()" ontouchend="releaseBrake()"
+            onmousedown="brakeCar()" onmouseup="releaseBrake()">BRAKE</button>
+        <button class="control-btn" id="btn-right"
+            ontouchstart="startMove('right')" ontouchend="stopMove()"
+            onmousedown="startMove('right')" onmouseup="stopMove()">→</button>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="game-over-screen" style="display:none;">
+        <h2>💥 Game Over</h2>
+        <p id="go-score-text"></p>
+        <div class="go-btn-row">
+            <button onclick="restartMenu()">🔄 Play Again</button>
+            <button onclick="exitGame()" style="background:#555;">🚪 Exit</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ── DOM refs ──────────────────────────────────────────────────────────────
+    const menu             = document.getElementById('menu');
+    const screenMsg        = document.getElementById('screen-msg');
+    const gameArea         = document.getElementById('game-area');
+    const controls         = document.getElementById('controls');
+    const gameOverScreen   = document.getElementById('game-over-screen');
+    const playerNameInput  = document.getElementById('player-name');
+    const playerElement    = document.getElementById('player');
+    const scoreElement     = document.getElementById('score');
+    const highScoreElement = document.getElementById('high-score');
+    const highScorePlayerEl= document.getElementById('high-score-player');
+    const speedDisplay     = document.getElementById('speed-display');
+    const fuelBar          = document.getElementById('fuel-bar');
+    const levelBadge       = document.getElementById('level-badge');
+    const pauseBtn         = document.getElementById('pause-btn');
+    const goScoreText      = document.getElementById('go-score-text');
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    let playerName = '';
+    let level      = 'easy';
+    let score      = 0;
+    let highScore  = 0;
+    let highScorePlayer = '-';
+    let gameInterval, obstacleInterval, bannerInterval, fuelInterval, speedInterval;
+    let isPlaying  = false;
+    let isPaused   = false;
+    let playerX    = 50;          // % from left
+    let obstacles  = [];
+    let banners    = [];
+    let fuelPacks  = [];
+    let speed      = 5;
+    let baseSpeed  = 5;
+    let fuel       = 100;
+    let moveDir    = null;        // 'left' | 'right' | null  (continuous move)
+    let moveTimer  = null;
+    let braking    = false;
+
+    // Lane centres (%) — 4 lanes within the 50%-wide road (25%–75%)
+    const LANES = [30, 38.5, 47, 55.5];
+
+    // Obstacle colour palette
+    const OBS_COLORS = ['#cc3333','#cc6600','#9933cc','#cc9900','#336699'];
+
+    // ── Name / Level ──────────────────────────────────────────────────────────
+    function saveNameAndLevel(selectedLevel) {
+        playerName = playerNameInput.value.trim();
+        if (!playerName) { alert('Please enter your name first!'); return; }
+        level = selectedLevel;
+        menu.style.display = 'none';
+        checkOrientation();
+    }
+
+    // ── Orientation ───────────────────────────────────────────────────────────
+    function checkOrientation() {
+        const isLandscape = window.innerWidth > window.innerHeight;
+        const isMobile    = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (isMobile && !isLandscape) {
+            screenMsg.style.display = 'flex';
+            if (isPlaying) pauseGame();
+        } else {
+            screenMsg.style.display = 'none';
+            if (!isPlaying && !gameOverScreen.style.display.includes('flex')) {
+                startGame();
+            } else if (isPaused) {
+                resumeGame();
+            }
+        }
+    }
+
+    window.addEventListener('resize', checkOrientation);
+
+    // ── Start Game ────────────────────────────────────────────────────────────
+    function startGame() {
+        gameArea.style.display  = 'block';
+        controls.style.display  = 'flex';
+        pauseBtn.style.display  = 'block';
+
+        highScore       = parseInt(localStorage.getItem('carGameHighScore')  || '0');
+        highScorePlayer = localStorage.getItem('carGameHighScorePlayer')     || '-';
+        highScoreElement.innerText   = highScore;
+        highScorePlayerEl.innerText  = highScorePlayer;
+
+        score = 0; scoreElement.innerText = 0;
+        fuel  = 100; updateFuelBar();
+        isPaused = false;
+        pauseBtn.innerText = '⏸ Pause';
+
+        if (level === 'easy')   { baseSpeed = 4; }
+        if (level === 'medium') { baseSpeed = 7; }
+        if (level === 'hard')   { baseSpeed = 11; }
+        speed = baseSpeed;
+
+        levelBadge.innerText       = level;
+        levelBadge.style.display   = 'block';
+
+        isPlaying = true;
+        playerX   = 50;
+        playerElement.style.left   = playerX + '%';
+        playerElement.style.bottom = '20px';
+
+        const obstDelay = level === 'hard' ? 850 : level === 'medium' ? 1100 : 1400;
+
+        gameInterval     = setInterval(updateGame, 20);
+        obstacleInterval = setInterval(spawnObstacle, obstDelay);
+        bannerInterval   = setInterval(spawnBanner, 4000);
+        fuelInterval     = setInterval(drainFuel, 1000);
+        speedInterval    = setInterval(increaseSpeed, 5000); // speed ramps up every 5s
+    }
+
+    // ── Pause / Resume ────────────────────────────────────────────────────────
+    function togglePause() {
+        if (!isPlaying) return;
+        isPaused ? resumeGame() : pauseGame();
+    }
+
+    function pauseGame() {
+        isPaused = true;
+        clearInterval(gameInterval);
+        clearInterval(obstacleInterval);
+        clearInterval(bannerInterval);
+        clearInterval(fuelInterval);
+        clearInterval(speedInterval);
+        pauseBtn.innerText = '▶ Resume';
+    }
+
+    function resumeGame() {
+        if (!isPlaying) return;
+        isPaused = false;
+        const obstDelay = level === 'hard' ? 850 : level === 'medium' ? 1100 : 1400;
+        gameInterval     = setInterval(updateGame, 20);
+        obstacleInterval = setInterval(spawnObstacle, obstDelay);
+        bannerInterval   = setInterval(spawnBanner, 4000);
+        fuelInterval     = setInterval(drainFuel, 1000);
+        speedInterval    = setInterval(increaseSpeed, 5000);
+        pauseBtn.innerText = '⏸ Pause';
+    }
+
+    // ── Speed ramp ────────────────────────────────────────────────────────────
+    function increaseSpeed() {
+        if (!isPlaying || isPaused) return;
+        if (!braking) {
+            baseSpeed = Math.min(baseSpeed + 0.5, 25);
+            speed = baseSpeed;
+        }
+    }
+
+    // ── Player movement ───────────────────────────────────────────────────────
+    function startMove(dir) {
+        if (moveTimer) clearInterval(moveTimer);
+        moveDir   = dir;
+        doMove();
+        moveTimer = setInterval(doMove, 100);
+    }
+
+    function stopMove() {
+        moveDir = null;
+        clearInterval(moveTimer);
+        moveTimer = null;
+    }
+
+    function doMove() {
+        if (!isPlaying || isPaused) return;
+        if (moveDir === 'left'  && playerX > 27) { playerX -= 5; applyPlayerX(); }
+        if (moveDir === 'right' && playerX < 73) { playerX += 5; applyPlayerX(); }
+    }
+
+    function applyPlayerX() {
+        playerElement.style.left = playerX + '%';
+    }
+
+    function brakeCar()   { braking = true;  speed = baseSpeed * 0.4; }
+    function releaseBrake(){ braking = false; speed = baseSpeed; }
+
+    // ── Keyboard controls ─────────────────────────────────────────────────────
+    const keysDown = {};
+
+    document.addEventListener('keydown', e => {
+        if (keysDown[e.code]) return;
+        keysDown[e.code] = true;
+        if (e.code === 'ArrowLeft')  { e.preventDefault(); startMove('left'); }
+        if (e.code === 'ArrowRight') { e.preventDefault(); startMove('right'); }
+        if (e.code === 'Space')      { e.preventDefault(); brakeCar(); }
+        if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+    });
+
+    document.addEventListener('keyup', e => {
+        keysDown[e.code] = false;
+        if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') stopMove();
+        if (e.code === 'Space') releaseBrake();
+    });
+
+    // ── Fuel ──────────────────────────────────────────────────────────────────
+    function drainFuel() {
+        if (!isPlaying || isPaused) return;
+        const drain = level === 'hard' ? 3 : level === 'medium' ? 2 : 1;
+        fuel -= drain;
+        if (fuel <= 0) { fuel = 0; gameOver(); }
+        updateFuelBar();
+    }
+
+    function updateFuelBar() {
+        fuelBar.style.width = fuel + '%';
+        fuelBar.style.background = fuel > 50
+            ? 'linear-gradient(90deg,#00cc44,#88ff44)'
+            : fuel > 25
+                ? 'linear-gradient(90deg,#cc8800,#ffcc00)'
+                : 'linear-gradient(90deg,#cc2200,#ff5500)';
+    }
+
+    // ── Spawn helpers ─────────────────────────────────────────────────────────
+    function randomLane() {
+        return LANES[Math.floor(Math.random() * LANES.length)];
+    }
+
+    function spawnObstacle() {
+        if (!isPlaying || isPaused) return;
+
+        // Pick 1–3 blocked lanes (never all 4 so player always has a gap)
+        const maxBlocked = Math.min(3, Math.floor(Math.random() * 3) + 1);
+        const shuffled   = [...LANES].sort(() => Math.random() - 0.5);
+        const blocked    = shuffled.slice(0, maxBlocked);
+
+        blocked.forEach(laneX => {
+            const obs = document.createElement('div');
+            obs.classList.add('obstacle');
+            const color = OBS_COLORS[Math.floor(Math.random() * OBS_COLORS.length)];
+            obs.style.background = `linear-gradient(160deg, ${color}, ${color}88)`;
+            obs.style.boxShadow  = `0 0 8px ${color}`;
+            obs.style.left  = (laneX - 2.3) + '%';  // centre on lane (car ~4.6% wide)
+            obs.style.top   = '-80px';
+            gameArea.appendChild(obs);
+            obstacles.push(obs);
+        });
+
+        if (Math.random() < 0.25) spawnFuelPack();
+    }
+
+    function spawnFuelPack() {
+        const fp = document.createElement('div');
+        fp.classList.add('fuel-pack');
+        fp.textContent = '⛽';
+        fp.style.left = (randomLane() - 1.5) + '%';
+        fp.style.top  = '-50px';
+        gameArea.appendChild(fp);
+        fuelPacks.push(fp);
+    }
+
+    function spawnBanner() {
+        if (!isPlaying || isPaused) return;
+        const banner = document.createElement('div');
+        banner.classList.add('banner');
+        const texts = ['⚠ SLOW DOWN', '⚠ 60 km/h', '⚠ 80 km/h', '⬅ TURN LEFT', 'TURN RIGHT ➡', '🚧 ROAD WORK'];
+        banner.innerHTML = `${texts[Math.floor(Math.random() * texts.length)]}<div class="credit">BMW Car Game</div>`;
+        banner.style.left = Math.random() > 0.5 ? '5%' : '80%';
+        banner.style.top  = '-60px';
+        gameArea.appendChild(banner);
+        banners.push(banner);
+    }
+
+    // ── Main loop ─────────────────────────────────────────────────────────────
+    function updateGame() {
+        if (!isPlaying || isPaused) return;
+
+        score += 1;
+        scoreElement.innerText = score;
+        speedDisplay.innerText = Math.round(speed * 12);
+
+        const gameH = gameArea.clientHeight;
+
+        // --- obstacles ---
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const obs = obstacles[i];
+            let top = parseFloat(obs.style.top) + speed;
+            obs.style.top = top + 'px';
+
+            if (collides(playerElement, obs)) { gameOver(); return; }
+
+            if (top > gameH) {
+                obs.remove();
+                obstacles.splice(i, 1);
+            }
+        }
+
+        // --- fuel packs ---
+        for (let i = fuelPacks.length - 1; i >= 0; i--) {
+            const fp  = fuelPacks[i];
+            let top   = parseFloat(fp.style.top) + speed;
+            fp.style.top = top + 'px';
+
+            if (collides(playerElement, fp)) {
+                fuel = Math.min(fuel + 25, 100);
+                updateFuelBar();
+                fp.remove();
+                fuelPacks.splice(i, 1);
+                continue;
+            }
+
+            if (top > gameH) {
+                fp.remove();
+                fuelPacks.splice(i, 1);
+            }
+        }
+
+        // --- banners ---
+        for (let i = banners.length - 1; i >= 0; i--) {
+            const b   = banners[i];
+            let top   = parseFloat(b.style.top) + speed;
+            b.style.top = top + 'px';
+            if (top > gameH) { b.remove(); banners.splice(i, 1); }
+        }
+    }
+
+    // ── Collision helper ──────────────────────────────────────────────────────
+    function collides(a, b) {
+        const ar = a.getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        // Shrink hitbox slightly for fairer feel
+        const pad = 6;
+        return (
+            ar.left   + pad < br.right  - pad &&
+            ar.right  - pad > br.left   + pad &&
+            ar.top    + pad < br.bottom - pad &&
+            ar.bottom - pad > br.top    + pad
+        );
+    }
+
+    // ── Game Over ─────────────────────────────────────────────────────────────
+    function gameOver() {
+        isPlaying = false;
+        stopMove();
+        clearInterval(gameInterval);
+        clearInterval(obstacleInterval);
+        clearInterval(bannerInterval);
+        clearInterval(fuelInterval);
+        clearInterval(speedInterval);
+
+        if (score > highScore) {
+            highScore = score;
+            highScorePlayer = playerName;
+            localStorage.setItem('carGameHighScore', score);
+            localStorage.setItem('carGameHighScorePlayer', playerName);
+        }
+
+        // Clean up elements
+        obstacles.forEach(e => e.remove());  obstacles = [];
+        banners.forEach(e => e.remove());    banners   = [];
+        fuelPacks.forEach(e => e.remove());  fuelPacks = [];
+
+        goScoreText.innerText = `${playerName}'s Score: ${score}  |  Best: ${highScore} (${highScorePlayer})`;
+        gameOverScreen.style.display = 'flex';
+        pauseBtn.style.display = 'none';
+    }
+
+    // ── Restart / Exit ────────────────────────────────────────────────────────
+    function restartMenu() {
+        gameOverScreen.style.display = 'none';
+        gameArea.style.display       = 'none';
+        controls.style.display       = 'none';
+        menu.style.display           = 'flex';
+        playerNameInput.value        = playerName; // keep name filled in
+    }
+
+    function exitGame() {
+        window.location.reload();
+    }
+</script>
+
+</body>
+</html>
